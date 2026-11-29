@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10172b">
+  <title>Intertech Talents — Classement en direct</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/display.js" defer></script>
+</head>
+<body class="display-page">
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Intertech Talents, accueil">
+      <span class="brand-icon">✳</span><span>intertech<span class="brand-light"> talents</span><small>LE JEU DES RENCONTRES</small></span>
+    </a>
+    <div class="top-actions"><span class="live"><i></i> L'ÉVÉNEMENT EST LANCÉ</span><button class="text-button" id="admin-open">Espace organisateur ↗</button></div>
+  </header>
+  <main class="display-main">
+    <div class="display-intro">
+      <div><div class="kicker">LES RENCONTRES FONT LA DIFFÉRENCE</div><h1>Le classement<span class="dot">.</span></h1><p>À la rencontre des talents Intertech</p></div>
+      <span class="display-live"><i></i> CLASSEMENT EN DIRECT</span>
+    </div>
+    <div class="display-layout">
+      <section class="display-board" aria-label="Classement">
+        <div class="display-board-heading"><span>✺ &nbsp; LES JOUEURS</span><span>POINTS</span></div>
+        <div id="leaderboard-list" class="display-ranks" aria-live="polite"><p class="empty">Chargement du classement…</p></div>
+        <div class="display-board-foot">1 talent trouvé = 1 point <span>✦</span></div>
+      </section>
+      <aside class="display-join">
+        <div class="kicker">À TON TOUR DE JOUER</div>
+        <h2>Scanne, rencontre<br>et découvre<span class="dot">.</span></h2>
+        <p>Scanne le QR code avec ton téléphone pour retrouver les personnes derrière les talents.</p>
+        <img src="/api/qr" alt="QR code pour accéder au jeu">
+        <a class="display-link" href="/play">Ouvrir la page de jeu ↗</a>
+      </aside>
+    </div>
+  </main>
+  <dialog id="admin-dialog">
+    <form id="admin-form">
+      <button type="button" class="close" data-close aria-label="Fermer">×</button>
+      <span class="modal-icon">⚙</span><div class="kicker">ESPACE ORGANISATEUR</div><h2>Importer les talents<span class="dot">.</span></h2>
+      <p>Le fichier CSV doit contenir les colonnes <strong>prenom, nom, specialite</strong>. L'import remplace la liste et remet tous les scores à zéro.</p>
+      <label for="admin-password">MOT DE PASSE ORGANISATEUR</label><input id="admin-password" type="password" required autocomplete="current-password">
+      <label for="csv-file">FICHIER CSV UTF-8</label><input id="csv-file" type="file" accept=".csv,text/csv" required>
+      <p class="form-error" aria-live="polite"></p><button class="button primary full" type="submit">Importer la liste <span>↗</span></button>
+    </form>
+  </dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

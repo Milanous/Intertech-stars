@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10172b">
+  <title>Intertech Talents — À la rencontre des talents</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/play" aria-label="Intertech Talents, jeu">
+      <span class="brand-icon">✳</span><span>intertech<span class="brand-light"> talents</span><small>LE JEU DES RENCONTRES</small></span>
+    </a>
+    <button class="text-button" id="join-button">Choisir mon pseudo ↗</button>
+  </header>
+
+  <main>
+    <section class="game-section" id="jeu">
+      <div class="section-heading game-heading"><div><div class="kicker">PLACE AUX RENCONTRES</div><h1>Qui se cache derrière<br>ces talents<span class="dot"> ?</span></h1></div><p>Discute avec les participants et retrouve la personne derrière chaque anecdote. Un talent trouvé = un point !</p></div>
+        <div class="talents-area">
+          <div class="list-top"><div><span class="list-label">LES TALENTS À TROUVER</span><span class="count" id="talent-count">—</span></div><span id="progress-label">Choisis un pseudo pour jouer</span></div>
+          <div class="talent-grid" id="talent-list"><p class="loading">Chargement des talents…</p></div>
+        </div>
+    </section>
+  </main>
+  <footer><span><strong>✳ intertech talents</strong> &nbsp;·&nbsp; Les rencontres font la différence.</span><span>Fait pour les gens curieux ✦</span></footer>
+
+  <dialog id="join-dialog">
+    <form id="join-form">
+      <button type="button" class="close" data-close aria-label="Fermer">×</button>
+      <span class="modal-icon">✳</span><div class="kicker">BIENVENUE DANS LE JEU</div>
+      <h2>On t'appelle<br>comment<span class="dot"> ?</span></h2><p>Choisis un pseudo pour apparaître dans le classement.</p>
+      <label for="nickname">TON PSEUDO</label><input id="nickname" name="nickname" maxlength="30" minlength="2" placeholder="Ex. : SuperCurieux" required autocomplete="nickname">
+      <p class="form-error" aria-live="polite"></p><button class="button primary full" type="submit">Rejoindre le jeu <span>↗</span></button>
+      <small>Ton pseudo et ta progression sont conservés sur cet appareil.</small>
+    </form>
+  </dialog>
+  <dialog id="guess-dialog">
+    <form id="guess-form">
+      <button type="button" class="close" data-close aria-label="Fermer">×</button>
+      <span class="modal-icon">✦</span><div class="kicker">UN TALENT À TROUVER</div>
+      <h2>C'est qui<span class="dot"> ?</span></h2><p class="guess-specialty"></p>
+      <label for="guess-name">PRÉNOM ET NOM</label><input id="guess-name" maxlength="120" placeholder="Ex. : Alex Dupont" required autocomplete="off">
+      <p class="form-error" aria-live="polite"></p><button class="button primary full" type="submit">Valider ma réponse <span>↗</span></button>
+      <small>Une petite faute ? Pas de panique, on est indulgents.</small>
+    </form>
+  </dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

@@ -99,6 +99,8 @@ class GameTests(unittest.TestCase):
         self.assertIn(b'id="talent-list"', play.data)
         self.assertNotIn(b'id="leaderboard-list"', play.data)
         self.assertEqual(self.client.get("/?play=1").location, "/play")
+        display.close()
+        play.close()
 
 
 if __name__ == "__main__":

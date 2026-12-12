@@ -20,7 +20,13 @@ python3 -m venv .venv
 Modifier et enregistrer [exemple-talents.csv](exemple-talents.csv), puis exécuter dans le terminal :
 
 ```sh
-.venv/bin/flask --app app import-talents exemple-talents.csv
+.venv/bin/flask --app app import-talents talents.csv
+```
+
+Reset les players :
+
+```sh
+.venv/bin/flask --app app reset-players
 ```
 
 Confirmer avec `y`. **L'import remplace tous les talents et remet les scores à zéro.** Les pseudos restent dans le classement. Modifier le CSV seul ne modifie pas la base : il faut relancer cette commande après chaque changement du fichier. Voir les détails du format dans [Importer les talents](#importer-les-talents).
@@ -40,7 +46,7 @@ Attendre l'adresse affichée qui ressemble à `https://quelque-chose.trycloudfla
 Ouvrir un **deuxième terminal** dans VS Code, toujours dans le dossier du projet, et lancer :
 
 ```sh
-PUBLIC_URL="https://quelque-chose.trycloudflare.com" .venv/bin/python app.py
+PUBLIC_URL="https://strategy-tries-warrant-toddler.trycloudflare.com" .venv/bin/python app.py
 ```
 
 Remplacer l'adresse d'exemple par celle affichée à l'étape 3, sans ajouter `/play` à la fin. Laisser ce deuxième terminal ouvert.

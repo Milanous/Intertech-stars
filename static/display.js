@@ -1,13 +1,5 @@
 const $ = selector => document.querySelector(selector);
 
-function showToast(message) {
-  const toast = $("#toast");
-  toast.textContent = message;
-  toast.classList.add("visible");
-  clearTimeout(showToast.timer);
-  showToast.timer = setTimeout(() => toast.classList.remove("visible"), 3500);
-}
-
 async function api(url, options = {}) {
   const response = await fetch(url, options);
   const data = await response.json();
@@ -40,29 +32,6 @@ async function refreshLeaderboard() {
     list.append(row);
   });
 }
-
-$("#admin-open").addEventListener("click", () => $("#admin-dialog").showModal());
-document.querySelector("[data-close]").addEventListener("click", () => $("#admin-dialog").close());
-$("#admin-form").addEventListener("submit", async event => {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const error = form.querySelector(".form-error");
-  error.textContent = "";
-  if (!confirm("Remplacer tous les talents et remettre tous les scores à zéro ? Cette action est irréversible.")) return;
-  const body = new FormData();
-  body.append("file", $("#csv-file").files[0]);
-  try {
-    const result = await api("/api/admin/import", {
-      method: "POST", headers: { "X-Admin-Password": $("#admin-password").value }, body
-    });
-    form.reset();
-    $("#admin-dialog").close();
-    await refreshLeaderboard();
-    showToast(`${result.imported} talents importés.`);
-  } catch (failure) {
-    error.textContent = failure.message;
-  }
-});
 
 function update() {
   refreshLeaderboard().catch(error => {

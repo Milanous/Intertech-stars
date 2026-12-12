@@ -4,13 +4,19 @@ let token = localStorage.getItem(tokenKey) || "";
 let nickname = "";
 let selectedTalent = null;
 let talents = [];
+let names = null;
+let namesRequest = 0;
 
 async function api(url, options = {}) {
   const headers = { ...options.headers };
   if (token) headers["X-Player-Token"] = token;
   const response = await fetch(url, { ...options, headers });
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error || "Une erreur est survenue.");
+  if (!response.ok) {
+    const error = new Error(data.error || "Une erreur est survenue.");
+    error.status = response.status;
+    throw error;
+  }
   return data;
 }
 
@@ -24,6 +30,68 @@ function showToast(message) {
 
 function errorIn(form, message) {
   $(".form-error", form).textContent = message;
+}
+
+function expirePlayer() {
+  if (!token) return;
+  token = "";
+  nickname = "";
+  localStorage.removeItem(tokenKey);
+  if ($("#guess-dialog").open) $("#guess-dialog").close();
+  if (!$("#join-dialog").open) $("#join-dialog").showModal();
+  errorIn($("#join-form"), "Les joueurs ont été réinitialisés. Choisis à nouveau ton pseudo.");
+  updatePlayer();
+}
+
+function normalizeName(value) {
+  return value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+function renderNameSuggestions() {
+  const list = $("#name-suggestions");
+  const status = $("#name-suggestions-status");
+  list.replaceChildren();
+  if (names === null) return;
+  const query = normalizeName($("#guess-name").value).trim();
+  if (!query) {
+    status.textContent = "";
+    return;
+  }
+  const words = query.split(/\s+/);
+  const matches = names.filter(name => {
+    const normalized = normalizeName(name);
+    return words.every(word => normalized.includes(word));
+  }).slice(0, 8);
+  matches.forEach(name => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = name;
+    button.addEventListener("click", () => {
+      $("#guess-name").value = name;
+      list.replaceChildren();
+      status.textContent = "";
+      $("#guess-name").focus();
+    });
+    list.append(button);
+  });
+  status.textContent = matches.length ? "" : "Aucune suggestion. Tu peux saisir le nom librement.";
+}
+
+async function loadNames() {
+  const requestId = ++namesRequest;
+  names = null;
+  $("#name-suggestions").replaceChildren();
+  $("#name-suggestions-status").textContent = "Chargement des suggestions…";
+  try {
+    const loadedNames = await api("/api/names");
+    if (requestId !== namesRequest || !$("#guess-dialog").open) return;
+    names = loadedNames;
+    renderNameSuggestions();
+  } catch (error) {
+    if (requestId === namesRequest && $("#guess-dialog").open) {
+      $("#name-suggestions-status").textContent = `Suggestions indisponibles : ${error.message}. Tu peux saisir le nom librement.`;
+    }
+  }
 }
 
 function updatePlayer() {
@@ -73,6 +141,7 @@ function renderTalents() {
         $("#guess-form").reset();
         errorIn($("#guess-form"), "");
         $("#guess-dialog").showModal();
+        loadNames();
       }
     });
     list.append(card);
@@ -81,7 +150,13 @@ function renderTalents() {
 }
 
 async function refresh() {
-  talents = await api("/api/talents");
+  try {
+    talents = await api("/api/talents");
+  } catch (error) {
+    if (error.status !== 401) throw error;
+    expirePlayer();
+    talents = await api("/api/talents");
+  }
   renderTalents();
 }
 
@@ -93,6 +168,7 @@ $("#join-button").addEventListener("click", () => {
   }
 });
 document.querySelectorAll("[data-close]").forEach(button => button.addEventListener("click", () => button.closest("dialog").close()));
+$("#guess-name").addEventListener("input", renderNameSuggestions);
 
 $("#join-form").addEventListener("submit", async event => {
   event.preventDefault();
@@ -132,7 +208,8 @@ $("#guess-form").addEventListener("submit", async event => {
     await refresh();
     showToast(result.already_found ? "Talent déjà trouvé !" : "Bravo, un talent de trouvé ! +1 point");
   } catch (error) {
-    errorIn(form, error.message);
+    if (error.status === 401) expirePlayer();
+    else errorIn(form, error.message);
   }
 });
 
@@ -141,7 +218,7 @@ async function start() {
     try {
       nickname = (await api("/api/me")).nickname;
     } catch (error) {
-      if (error.message.includes("Session introuvable")) {
+      if (error.status === 401) {
         token = "";
         localStorage.removeItem(tokenKey);
       } else {
@@ -155,7 +232,7 @@ async function start() {
     showToast(`Impossible de charger le jeu : ${error.message}`);
     $("#talent-list").textContent = "Impossible de charger les talents. Recharge la page.";
   }
-  if (!token) $("#join-dialog").showModal();
+  if (!token && !$("#join-dialog").open) $("#join-dialog").showModal();
 }
 
 start();

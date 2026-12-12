@@ -6,7 +6,6 @@ import unittest
 
 temporary_directory = tempfile.TemporaryDirectory()
 os.environ["DATABASE_PATH"] = os.path.join(temporary_directory.name, "test.sqlite3")
-os.environ["ADMIN_PASSWORD"] = "test-admin"
 os.environ["PUBLIC_URL"] = "https://example.test"
 
 from app import app, db, init_db, matches_name
@@ -37,6 +36,13 @@ class GameTests(unittest.TestCase):
         self.assertFalse(matches_name("Léa Dupont", "Léa", "Martin"))
         self.assertFalse(matches_name("Li Li", "Li", "Lu"))
 
+    def test_suggested_names_are_sorted_without_talent_links(self):
+        response = self.client.get("/api/names")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Léa Martin", response.json)
+        self.assertEqual(response.json[0], "Adam Lefebvre")
+        self.assertTrue(all(isinstance(name, str) for name in response.json))
+
     def test_discovery_and_score_are_unique_and_names_stay_private(self):
         headers = self.make_player()
         talents = self.client.get("/api/talents", headers=headers).json
@@ -50,17 +56,16 @@ class GameTests(unittest.TestCase):
         self.assertTrue(self.client.get("/api/talents", headers=headers).json[0]["found"])
         self.assertEqual(self.client.get("/api/leaderboard").json[0]["score"], 1)
 
-    def test_import_requires_password_and_invalid_csv_preserves_scores(self):
+    def test_invalid_csv_preserves_scores(self):
         headers = self.make_player()
         talent_id = self.client.get("/api/talents").json[0]["id"]
         self.client.post(f"/api/talents/{talent_id}/guess", json={"name": "Lea Martin"}, headers=headers)
-        response = self.client.post("/api/admin/import", data={"file": (io.BytesIO(b"bad"), "test.csv")})
-        self.assertEqual(response.status_code, 403)
-        response = self.client.post(
-            "/api/admin/import", headers={"X-Admin-Password": "test-admin"},
-            data={"file": (io.BytesIO(b"prenom,nom,specialite\nAlice,,Test"), "test.csv")},
-        )
-        self.assertEqual(response.status_code, 400)
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", suffix=".csv") as csv_file:
+            csv_file.write("prenom,nom,specialite\nAlice,,Test")
+            csv_file.flush()
+            result = app.test_cli_runner().invoke(args=["import-talents", csv_file.name], input="y\n")
+        self.assertNotEqual(result.exit_code, 0)
+        self.assertIn("Import impossible", result.output)
         self.assertEqual(self.client.get("/api/leaderboard").json[0]["score"], 1)
         self.assertEqual(len(self.client.get("/api/talents").json), 12)
 
@@ -68,17 +73,35 @@ class GameTests(unittest.TestCase):
         headers = self.make_player()
         old_id = self.client.get("/api/talents").json[0]["id"]
         self.client.post(f"/api/talents/{old_id}/guess", json={"name": "Lea Martin"}, headers=headers)
-        response = self.client.post(
-            "/api/admin/import", headers={"X-Admin-Password": "test-admin"},
-            data={"file": (io.BytesIO("prenom;nom;specialite\nZoé;Durand;Aime les robots\n".encode()), "test.csv")},
-        )
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json["imported"], 1)
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", suffix=".csv") as csv_file:
+            csv_file.write("prenom;nom;specialite\nZoé;Durand;Aime les robots\n")
+            csv_file.flush()
+            result = app.test_cli_runner().invoke(args=["import-talents", csv_file.name], input="y\n")
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertIn("1 talents importés", result.output)
         self.assertEqual(self.client.get("/api/leaderboard").json[0]["score"], 0)
         new_talent = self.client.get("/api/talents", headers=headers).json[0]
         self.assertNotEqual(new_talent["id"], old_id)
         self.assertFalse(new_talent["found"])
+        self.assertEqual(self.client.get("/api/names").json, ["Zoé Durand"])
         self.assertEqual(self.client.post(f"/api/talents/{old_id}/guess", json={"name": "Lea Martin"}, headers=headers).status_code, 404)
+
+    def test_reset_players_confirmation_and_session_invalidation(self):
+        headers = self.make_player()
+        talent_id = self.client.get("/api/talents").json[0]["id"]
+        self.client.post(f"/api/talents/{talent_id}/guess", json={"name": "Lea Martin"}, headers=headers)
+        runner = app.test_cli_runner()
+        cancelled = runner.invoke(args=["reset-players"], input="n\n")
+        self.assertNotEqual(cancelled.exit_code, 0)
+        self.assertEqual(self.client.get("/api/leaderboard").json[0]["score"], 1)
+        result = runner.invoke(args=["reset-players"], input="y\n")
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertEqual(self.client.get("/api/leaderboard").json, [])
+        self.assertEqual(len(self.client.get("/api/talents").json), 12)
+        self.assertEqual(self.client.get("/api/me", headers=headers).status_code, 401)
+        self.assertEqual(self.client.get("/api/talents", headers=headers).status_code, 401)
+        new_headers = self.make_player()
+        self.assertFalse(self.client.get("/api/talents", headers=new_headers).json[0]["found"])
 
     def test_qr_is_svg_and_uses_public_url(self):
         import qrcode
@@ -96,6 +119,7 @@ class GameTests(unittest.TestCase):
         self.assertIn(b'id="leaderboard-list"', display.data)
         self.assertIn(b'src="/api/qr"', display.data)
         self.assertNotIn(b'id="talent-list"', display.data)
+        self.assertNotIn(b'id="admin-open"', display.data)
         self.assertIn(b'id="talent-list"', play.data)
         self.assertNotIn(b'id="leaderboard-list"', play.data)
         self.assertEqual(self.client.get("/?play=1").location, "/play")

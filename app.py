@@ -1,5 +1,4 @@
 import csv
-import hmac
 import io
 import os
 import secrets
@@ -10,6 +9,7 @@ from urllib.parse import urlparse
 
 import qrcode
 import qrcode.image.svg
+import click
 from flask import Flask, abort, g, jsonify, redirect, request, send_from_directory
 
 
@@ -120,13 +120,6 @@ def player():
     return row
 
 
-def require_admin():
-    password = os.environ.get("ADMIN_PASSWORD", "")
-    supplied = request.headers.get("X-Admin-Password", "")
-    if not password or not hmac.compare_digest(password.encode(), supplied.encode()):
-        abort(403, description="Mot de passe organisateur incorrect ou non configuré.")
-
-
 def text_field(data, key, maximum):
     value = data.get(key, "")
     if not isinstance(value, str):
@@ -161,6 +154,8 @@ def play():
 @app.get("/api/talents")
 def talents():
     token = request.headers.get("X-Player-Token", "")
+    if token:
+        player()
     rows = db().execute("""
         SELECT t.id, t.specialty, d.player_id IS NOT NULL AS found
         FROM talents t
@@ -169,6 +164,13 @@ def talents():
         ORDER BY t.id
     """, (token,)).fetchall()
     return jsonify([dict(row) for row in rows])
+
+
+@app.get("/api/names")
+def names():
+    rows = db().execute("SELECT first_name, last_name FROM talents").fetchall()
+    names = {f"{row['first_name']} {row['last_name']}" for row in rows}
+    return jsonify(sorted(names, key=lambda name: (normalized(name), name)))
 
 
 @app.post("/api/players")
@@ -235,37 +237,58 @@ def qr():
     return app.response_class(output.getvalue(), mimetype="image/svg+xml")
 
 
-@app.post("/api/admin/import")
-def import_talents():
-    require_admin()
-    upload = request.files.get("file")
-    if not upload:
-        abort(400, description="Sélectionne un fichier CSV.")
+def parse_talents(content):
     try:
-        content = upload.stream.read().decode("utf-8-sig")
         dialect = csv.Sniffer().sniff(content[:4096], delimiters=",;")
         reader = csv.DictReader(io.StringIO(content), dialect=dialect)
         if not reader.fieldnames or set(reader.fieldnames) != {"prenom", "nom", "specialite"}:
-            abort(400, description="Le CSV doit contenir les colonnes prenom, nom et specialite.")
+            raise ValueError("Le CSV doit contenir les colonnes prenom, nom et specialite.")
         entries = []
         for row in reader:
             if None in row:
-                abort(400, description="Une ligne du CSV contient trop de colonnes.")
-            entries.append((text_field(row, "prenom", 80), text_field(row, "nom", 80),
-                            text_field(row, "specialite", 300)))
+                raise ValueError("Une ligne du CSV contient trop de colonnes.")
+            values = []
+            for key, maximum in (("prenom", 80), ("nom", 80), ("specialite", 300)):
+                value = row.get(key)
+                if not isinstance(value, str) or not value.strip() or len(value.strip()) > maximum:
+                    raise ValueError(f"Champ {key} manquant ou trop long.")
+                values.append(value.strip())
+            entries.append(tuple(values))
         if not entries or len(entries) > 1000:
-            abort(400, description="Le CSV doit contenir entre 1 et 1 000 talents.")
-    except (UnicodeDecodeError, csv.Error):
-        abort(400, description="Le fichier doit être un CSV UTF-8 valide.")
+            raise ValueError("Le CSV doit contenir entre 1 et 1 000 talents.")
+    except csv.Error as error:
+        raise ValueError("Le fichier doit être un CSV UTF-8 valide.") from error
+    return entries
+
+
+@app.cli.command("import-talents")
+@click.argument("fichier", type=click.Path(exists=True, dir_okay=False, readable=True, path_type=Path))
+def import_talents(fichier):
+    """Remplace les talents par ceux d'un fichier CSV."""
+    try:
+        entries = parse_talents(fichier.read_text(encoding="utf-8-sig"))
+    except (UnicodeDecodeError, ValueError, OSError) as error:
+        raise click.ClickException(f"Import impossible : {error}") from error
+    click.confirm("Remplacer les talents et remettre tous les scores à zéro ?", abort=True)
     connection = db()
-    # Replacing the list also resets scores so old discoveries cannot refer to new talents.
-    connection.execute("DELETE FROM discoveries")
-    connection.execute("DELETE FROM talents")
-    connection.executemany(
-        "INSERT INTO talents (first_name, last_name, specialty) VALUES (?, ?, ?)", entries
-    )
-    connection.commit()
-    return jsonify(imported=len(entries))
+    with connection:
+        connection.execute("DELETE FROM discoveries")
+        connection.execute("DELETE FROM talents")
+        connection.executemany(
+            "INSERT INTO talents (first_name, last_name, specialty) VALUES (?, ?, ?)", entries
+        )
+    click.echo(f"{len(entries)} talents importés.")
+
+
+@app.cli.command("reset-players")
+def reset_players():
+    """Supprime les joueurs et leurs scores, sans toucher aux talents."""
+    click.confirm("Supprimer tous les joueurs et leurs scores ?", abort=True)
+    connection = db()
+    with connection:
+        connection.execute("DELETE FROM discoveries")
+        count = connection.execute("DELETE FROM players").rowcount
+    click.echo(f"{count} joueurs supprimés. Les talents sont conservés.")
 
 
 init_db()

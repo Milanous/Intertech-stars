@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#10172b">
+  <meta name="theme-color" content="#280f91">
   <title>Intertech Talents — À la rencontre des talents</title>
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/app.js" defer></script>
@@ -11,7 +11,7 @@
 <body>
   <header class="topbar">
     <a class="brand" href="/play" aria-label="Intertech Talents, jeu">
-      <span class="brand-icon">✳</span><span>intertech<span class="brand-light"> talents</span><small>LE JEU DES RENCONTRES</small></span>
+      <img class="brand-wordmark" src="/static/logo.png" alt="">
     </a>
     <button class="text-button" id="join-button">Choisir mon pseudo ↗</button>
   </header>
@@ -25,7 +25,7 @@
         </div>
     </section>
   </main>
-  <footer><span><strong>✳ intertech talents</strong> &nbsp;·&nbsp; Les rencontres font la différence.</span><span>Fait pour les gens curieux ✦</span></footer>
+  <footer><span><strong>Intertech Talents.</strong> &nbsp;·&nbsp; Les rencontres font la différence.</span><span>Fait pour les gens curieux ✦</span></footer>
 
   <dialog id="join-dialog">
     <form id="join-form">
@@ -43,6 +43,8 @@
       <span class="modal-icon">✦</span><div class="kicker">UN TALENT À TROUVER</div>
       <h2>C'est qui<span class="dot"> ?</span></h2><p class="guess-specialty"></p>
       <label for="guess-name">PRÉNOM ET NOM</label><input id="guess-name" maxlength="120" placeholder="Ex. : Alex Dupont" required autocomplete="off">
+      <div id="name-suggestions" class="name-suggestions" aria-label="Suggestions de noms"></div>
+      <div id="name-suggestions-status" class="suggestions-status" role="status"></div>
       <p class="form-error" aria-live="polite"></p><button class="button primary full" type="submit">Valider ma réponse <span>↗</span></button>
       <small>Une petite faute ? Pas de panique, on est indulgents.</small>
     </form>
